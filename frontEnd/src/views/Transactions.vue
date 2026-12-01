@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { showToast } from 'vant'
+import { showToast, showConfirmDialog } from 'vant'
 import { useLedgerStore } from '@/stores/ledger'
-import { useBillStore, type BillFilter } from '@/stores/bill'
+import { useBillStore, type BillFilter, type BillRecord } from '@/stores/bill'
 
 const router = useRouter()
 const ledgerStore = useLedgerStore()
@@ -17,12 +17,63 @@ const filters: Array<{ key: BillFilter; label: string }> = [
 
 const activeFilter = ref<BillFilter>('all')
 
-const groups = computed(() => billStore.groupedByDay(activeFilter.value))
-const summary = computed(() => billStore.monthSummary)
+const now = new Date()
+const CURRENT_MONTH = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+
+// 当前查看的月份（YYYY-MM），默认本月
+const selectedMonth = ref(CURRENT_MONTH)
+const showMonthPicker = ref(false)
+const pickerYear = ref(now.getFullYear())
+
+const groups = computed(() => billStore.groupedByDay(activeFilter.value, selectedMonth.value))
+const summary = computed(() => billStore.summaryOfMonth(selectedMonth.value))
+const isCurrentMonth = computed(() => selectedMonth.value === CURRENT_MONTH)
 const monthLabel = computed(() => {
-  const now = new Date()
-  return `${now.getFullYear()}年${now.getMonth() + 1}月`
+  const [y, m] = selectedMonth.value.split('-')
+  return `${y}年${Number(m)}月`
 })
+
+// 年份可选范围：最早有账单的年份 ~ 今年
+const minYear = computed(() => {
+  const months = billStore.availableMonths
+  const earliest = months.length ? Number(months[months.length - 1].slice(0, 4)) : now.getFullYear()
+  return Math.min(earliest, now.getFullYear())
+})
+
+function isFutureMonth(month: number) {
+  if (pickerYear.value > now.getFullYear()) return true
+  return pickerYear.value === now.getFullYear() && month > now.getMonth() + 1
+}
+
+function isPickedMonth(month: number) {
+  return `${pickerYear.value}-${String(month).padStart(2, '0')}` === selectedMonth.value
+}
+
+function openMonthPicker() {
+  pickerYear.value = Number(selectedMonth.value.slice(0, 4))
+  showMonthPicker.value = true
+}
+
+function prevYear() {
+  if (pickerYear.value > minYear.value) pickerYear.value--
+}
+
+function nextYear() {
+  if (pickerYear.value < now.getFullYear()) pickerYear.value++
+}
+
+function pickMonth(month: number) {
+  if (isFutureMonth(month)) return
+  selectedMonth.value = `${pickerYear.value}-${String(month).padStart(2, '0')}`
+  showMonthPicker.value = false
+}
+
+function stepMonth(delta: number) {
+  const [y, m] = selectedMonth.value.split('-').map(Number)
+  const target = new Date(y, m - 1 + delta, 1)
+  if (target > now) return
+  selectedMonth.value = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}`
+}
 
 function fmt(value: number) {
   return value.toLocaleString('zh-CN', {
@@ -33,6 +84,32 @@ function fmt(value: number) {
 
 function isRelativeDay(label: string) {
   return label === '今天' || label === '昨天'
+}
+
+// ── 编辑账单：复用「记一笔」弹窗，通过查询参数进入编辑模式 ──
+function openEdit(id: string) {
+  router.push({ path: '/add', query: { edit: id } })
+}
+
+// ── 左滑删除账单（软删除进回收站） ──
+async function confirmDelete(bill: BillRecord) {
+  try {
+    await showConfirmDialog({
+      title: '删除账单',
+      message: `确认删除「${bill.title}」这笔记录吗？`,
+      confirmButtonText: '删除',
+      confirmButtonColor: '#ee0a24',
+    })
+  } catch {
+    // 用户取消
+    return
+  }
+  try {
+    await billStore.removeBill(bill.id)
+    showToast('已删除')
+  } catch (err: any) {
+    showToast(err?.message || '删除失败，请重试')
+  }
 }
 
 function notReady(label: string) {
@@ -70,13 +147,17 @@ function notReady(label: string) {
       <div class="blob b1"></div>
       <div class="blob b2"></div>
       <div class="summary-top">
-        <button class="month-pick" @click="notReady('月份切换')">
-          {{ monthLabel }}
-          <svg class="ico sm" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg>
-        </button>
-        <span class="summary-tag">本月</span>
+        <div class="month-control">
+          <button class="month-nav" aria-label="上个月" @click="stepMonth(-1)">‹</button>
+          <button class="month-pick" @click="openMonthPicker">
+            {{ monthLabel }}
+            <svg class="ico sm" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+          <button class="month-nav" aria-label="下个月" :disabled="isCurrentMonth" @click="stepMonth(1)">›</button>
+        </div>
+        <span class="summary-tag">{{ isCurrentMonth ? '本月' : '历史' }}</span>
       </div>
-      <div class="summary-label">本月支出</div>
+      <div class="summary-label">{{ isCurrentMonth ? '本月支出' : '当月支出' }}</div>
       <div class="summary-amount"><small>¥</small>{{ fmt(summary.expense) }}</div>
       <div class="summary-split">
         <div><span>收入</span><b>¥{{ fmt(summary.income) }}</b></div>
@@ -120,23 +201,29 @@ function notReady(label: string) {
           <span v-else class="day-total income">收入 ¥{{ fmt(group.income) }}</span>
         </div>
         <div class="txn-list">
-          <div v-for="bill in group.items" :key="bill.id" class="txn">
-            <div class="cat-ico" :style="`--tint:${bill.tint}`">{{ bill.icon }}</div>
-            <div class="txn-main">
-              <div class="txn-title">{{ bill.title }}</div>
-              <div class="txn-sub">{{ bill.note }} · {{ bill.time }}</div>
+          <van-swipe-cell v-for="bill in group.items" :key="bill.id">
+            <div class="txn" @click="openEdit(bill.id)">
+              <div class="cat-ico" :style="`--tint:${bill.tint}`">{{ bill.icon }}</div>
+              <div class="txn-main">
+                <div class="txn-title">{{ bill.title }}</div>
+                <div class="txn-sub">{{ bill.note }} · {{ bill.time }}</div>
+              </div>
+              <div class="txn-amt" :class="{ in: bill.type === 'income' }">
+                {{ bill.type === 'income' ? '+' : '−' }}{{ fmt(bill.amount) }}
+              </div>
+              <svg class="ico sm chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
             </div>
-            <div class="txn-amt" :class="{ in: bill.type === 'income' }">
-              {{ bill.type === 'income' ? '+' : '−' }}{{ fmt(bill.amount) }}
-            </div>
-          </div>
+            <template #right>
+              <button class="txn-del" @click.stop="confirmDelete(bill)">删除</button>
+            </template>
+          </van-swipe-cell>
         </div>
       </template>
     </template>
 
     <div v-else class="empty-state">
       <div class="empty-emoji">🧾</div>
-      <p>{{ ledgerStore.activeLedgerName }}还没有账单</p>
+      <p>{{ monthLabel }}暂无账单</p>
       <button class="empty-btn" @click="router.push('/add')">记一笔</button>
     </div>
 
@@ -146,5 +233,28 @@ function notReady(label: string) {
         <path d="M12 5v14M5 12h14" />
       </svg>
     </button>
+
+    <!-- 月份选择 -->
+    <van-popup v-model:show="showMonthPicker" position="bottom" round>
+      <div class="month-picker">
+        <div class="mp-head">
+          <button class="mp-nav" aria-label="上一年" :disabled="pickerYear <= minYear" @click="prevYear">‹</button>
+          <span class="mp-year">{{ pickerYear }}年</span>
+          <button class="mp-nav" aria-label="下一年" :disabled="pickerYear >= now.getFullYear()" @click="nextYear">›</button>
+        </div>
+        <div class="mp-grid">
+          <button
+            v-for="m in 12"
+            :key="m"
+            class="mp-cell"
+            :class="{ active: isPickedMonth(m), disabled: isFutureMonth(m) }"
+            :disabled="isFutureMonth(m)"
+            @click="pickMonth(m)"
+          >
+            {{ m }}月
+          </button>
+        </div>
+      </div>
+    </van-popup>
   </div>
 </template>

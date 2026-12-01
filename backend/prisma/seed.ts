@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { createHash } from 'crypto';
 import bcrypt from 'bcryptjs';
 import { BillType, PrismaClient, UserRole } from '@prisma/client';
+import { DEFAULT_CATEGORIES } from '../src/constants/defaultCategories';
 
 const prisma = new PrismaClient();
 
@@ -16,26 +17,6 @@ function hashLoginPassword(plain: string): string {
   return createHash('sha256').update(plain).digest('hex');
 }
 
-/** 默认分类：名称 / 类型 / 图标 / 底色，与设计稿保持一致 */
-const DEFAULT_CATEGORIES: Array<{
-  name: string;
-  type: BillType;
-  icon: string;
-  color: string;
-}> = [
-  { name: '餐饮', type: BillType.EXPENSE, icon: '🍚', color: '#FFF1D6' },
-  { name: '交通', type: BillType.EXPENSE, icon: '🚌', color: '#E8F4FF' },
-  { name: '购物', type: BillType.EXPENSE, icon: '🛍️', color: '#FFE9EF' },
-  { name: '娱乐', type: BillType.EXPENSE, icon: '🎮', color: '#F2ECFF' },
-  { name: '居住', type: BillType.EXPENSE, icon: '🏠', color: '#E9F7EF' },
-  { name: '医疗', type: BillType.EXPENSE, icon: '💊', color: '#FFECEB' },
-  { name: '学习', type: BillType.EXPENSE, icon: '📚', color: '#E9F1FF' },
-  { name: '其他支出', type: BillType.EXPENSE, icon: '💸', color: '#F4F1E8' },
-  { name: '工资', type: BillType.INCOME, icon: '💼', color: '#E9F7EF' },
-  { name: '红包', type: BillType.INCOME, icon: '🧧', color: '#FFECEB' },
-  { name: '理财', type: BillType.INCOME, icon: '📈', color: '#E8F4FF' },
-  { name: '其他收入', type: BillType.INCOME, icon: '💰', color: '#FFF6D6' },
-];
 
 async function main() {
   // 1) 管理员账号

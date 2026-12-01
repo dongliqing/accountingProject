@@ -34,3 +34,88 @@ export const paginationSchema = z.object({
 });
 
 export type PaginationSchemaType = z.infer<typeof paginationSchema>;
+
+// ──────────────────────────────────────────────
+// 通用 Schema
+// ──────────────────────────────────────────────
+
+/** 路径参数 :id */
+export const idParamSchema = z.object({
+  id: z.string().min(1, 'id 不能为空'),
+});
+
+export type IdParamSchemaType = z.infer<typeof idParamSchema>;
+
+// ──────────────────────────────────────────────
+// 账本相关 Schema
+// ──────────────────────────────────────────────
+
+export const ledgerTypeEnum = z.enum(['EXPENSE', 'INCOME']);
+
+export const createLedgerSchema = z.object({
+  name: z.string().min(1, '账本名称不能为空').max(20, '账本名称最多 20 个字'),
+  description: z.string().max(50, '账本描述最多 50 个字').optional(),
+  color: z.string().optional(),
+  icon: z.string().optional(),
+});
+
+export type CreateLedgerSchemaType = z.infer<typeof createLedgerSchema>;
+
+export const updateLedgerSchema = createLedgerSchema.partial();
+
+export type UpdateLedgerSchemaType = z.infer<typeof updateLedgerSchema>;
+
+// ──────────────────────────────────────────────
+// 分类相关 Schema
+// ──────────────────────────────────────────────
+
+export const createCategorySchema = z.object({
+  name: z.string().min(1, '分类名称不能为空').max(20, '分类名称最多 20 个字'),
+  type: ledgerTypeEnum,
+  icon: z.string().optional(),
+  color: z.string().optional(),
+});
+
+export type CreateCategorySchemaType = z.infer<typeof createCategorySchema>;
+
+// ──────────────────────────────────────────────
+// 账单相关 Schema
+// ──────────────────────────────────────────────
+
+export const createBillSchema = z.object({
+  ledgerId: z.string().min(1, '账本不能为空'),
+  categoryId: z.string().min(1).optional(),
+  type: ledgerTypeEnum,
+  amount: z.coerce.number().positive('金额必须大于 0'),
+  note: z.string().max(50, '备注最多 50 个字').optional(),
+  /** ISO 时间字符串，缺省为当前时间 */
+  occurredAt: z.string().optional(),
+});
+
+export type CreateBillSchemaType = z.infer<typeof createBillSchema>;
+
+/** 编辑账单 — 与新增共用弹窗，可修改分类 / 类型 / 金额 / 备注 / 时间 */
+export const updateBillSchema = z.object({
+  categoryId: z.string().min(1).nullable().optional(),
+  type: ledgerTypeEnum.optional(),
+  amount: z.coerce.number().positive('金额必须大于 0').optional(),
+  note: z.string().max(50, '备注最多 50 个字').optional(),
+  /** ISO 时间字符串 */
+  occurredAt: z.string().optional(),
+});
+
+export type UpdateBillSchemaType = z.infer<typeof updateBillSchema>;
+
+export const listBillQuerySchema = z.object({
+  ledgerId: z.string().min(1).optional(),
+  type: ledgerTypeEnum.optional(),
+  /** YYYY-MM */
+  month: z
+    .string()
+    .regex(/^\d{4}-\d{2}$/, 'month 格式应为 YYYY-MM')
+    .optional(),
+  page: z.coerce.number().int().positive().optional().default(1),
+  pageSize: z.coerce.number().int().positive().max(500).optional().default(20),
+});
+
+export type ListBillQuerySchemaType = z.infer<typeof listBillQuerySchema>;

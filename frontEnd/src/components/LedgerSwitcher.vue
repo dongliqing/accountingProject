@@ -1,11 +1,42 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { showToast } from 'vant'
 import { useLedgerStore } from '@/stores/ledger'
 
 const ledgerStore = useLedgerStore()
 
+const showCreate = ref(false)
+const newName = ref('')
+const creating = ref(false)
+
 function notReady(label: string) {
   showToast(`${label}功能开发中`)
+}
+
+function openCreate() {
+  newName.value = ''
+  ledgerStore.closeSwitcher()
+  showCreate.value = true
+}
+
+async function confirmCreate() {
+  const name = newName.value.trim()
+  if (!name) {
+    showToast('请输入账本名称')
+    return
+  }
+
+  creating.value = true
+  try {
+    const ledger = await ledgerStore.createLedger({ name })
+    showCreate.value = false
+    showToast({ message: `✓ 已创建「${ledger.name}」`, position: 'top' })
+    ledgerStore.selectLedger(ledger.id)
+  } catch (err: any) {
+    showToast(err?.message || '创建账本失败')
+  } finally {
+    creating.value = false
+  }
 }
 </script>
 
@@ -57,9 +88,33 @@ function notReady(label: string) {
       </button>
 
       <div class="bm-foot">
-        <button @click="notReady('新建账本')">＋ 新建账本</button>
+        <button @click="openCreate">＋ 新建账本</button>
         <button @click="notReady('管理账本')">管理账本</button>
       </div>
     </div>
   </template>
+
+  <!-- 新建账本 -->
+  <van-popup v-model:show="showCreate" position="bottom" round>
+    <div class="note-popup">
+      <van-field
+        v-model="newName"
+        label="账本名称"
+        placeholder="如：旅行账本"
+        maxlength="20"
+        show-word-limit
+      />
+      <van-button
+        block
+        round
+        color="#FEDA44"
+        class="note-confirm"
+        :loading="creating"
+        loading-text="创建中..."
+        @click="confirmCreate"
+      >
+        创建
+      </van-button>
+    </div>
+  </van-popup>
 </template>

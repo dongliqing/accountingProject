@@ -2,6 +2,8 @@ import Router from '@koa/router';
 import userRouter from './user.route';
 import authRouter from './auth.route';
 import uploadRouter from './upload.route';
+import ledgerRouter from './ledger.route';
+import billRouter from './bill.route';
 import logger from '../utils/logger';
 
 const router = new Router();
@@ -53,6 +55,8 @@ router.get('/api/health/deep', async (ctx) => {
 // ── 注册业务路由 ─────────────────────────────
 router.use(authRouter.routes());
 router.use(uploadRouter.routes());
+router.use(ledgerRouter.routes());
+router.use(billRouter.routes());
 router.use(userRouter.routes());
 
 export default router;

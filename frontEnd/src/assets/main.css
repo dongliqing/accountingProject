@@ -202,6 +202,11 @@
   box-shadow: 0 4px 12px rgba(58, 48, 20, 0.05);
 }
 
+/* 仅展示当前账本，不可点击（切换入口只在首页） */
+.book-chip.is-static {
+  cursor: default;
+}
+
 .book-dot {
   width: 9px;
   height: 9px;
@@ -324,6 +329,33 @@
   background: rgba(30, 28, 22, 0.1);
   border-radius: 999px;
   padding: 4px 9px;
+}
+
+.month-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.month-nav {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.month-nav:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .summary-label {
@@ -458,6 +490,7 @@
   border-radius: 22px;
   padding: 5px 4px;
   box-shadow: var(--shadow-card);
+  overflow: hidden;
 }
 
 .txn {
@@ -465,10 +498,24 @@
   align-items: center;
   gap: 11px;
   padding: 10px 12px;
+  background: var(--card);
 }
 
-.txn + .txn {
+/* 每个账单包裹在 van-swipe-cell 内，用相邻选择器补齐分隔线 */
+.txn-list .van-swipe-cell + .van-swipe-cell {
   border-top: 1px solid #f6f1e4;
+}
+
+/* 左滑露出的删除按钮 */
+.txn-del {
+  height: 100%;
+  width: 76px;
+  border: none;
+  background: #ee0a24;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .cat-ico {
@@ -1085,24 +1132,9 @@
 .sheet-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
+  justify-content: flex-end;
+  margin-bottom: 4px;
   flex: none;
-}
-
-.sheet-eyebrow {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--muted);
-  letter-spacing: 0.06em;
-  margin: 0;
-}
-
-.sheet-head h2 {
-  font-size: 23px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  margin: 2px 0 0;
 }
 
 .sheet-close {
@@ -1186,44 +1218,33 @@
 .amount-box {
   background: #fff;
   border: 1px solid var(--line);
-  border-radius: 18px;
-  padding: 11px 16px 13px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  box-shadow: 0 6px 16px rgba(58, 48, 20, 0.04);
-}
-
-.amount-label {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--muted);
-  letter-spacing: 0.05em;
-}
-
-.amount-value {
+  border-radius: 14px;
+  padding: 9px 14px;
   display: flex;
   align-items: baseline;
   justify-content: flex-end;
-  gap: 3px;
-  font-size: 34px;
+  gap: 4px;
+  box-shadow: 0 4px 12px rgba(58, 48, 20, 0.04);
+  flex: none;
+}
+
+.amount-box .yen {
+  font-size: 16px;
+  font-weight: 800;
+  opacity: 0.5;
+}
+
+.amount-text {
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-  line-height: 1.15;
-}
-
-.amount-value .yen {
-  font-size: 20px;
-  font-weight: 800;
-  opacity: 0.5;
-  align-self: flex-start;
-  margin-top: 6px;
+  line-height: 1.2;
 }
 
 .caret {
   width: 2px;
-  height: 28px;
+  height: 22px;
   background: var(--yellow-deep);
   border-radius: 2px;
   align-self: center;
@@ -1284,18 +1305,23 @@
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 15px;
-  padding: 11px 13px;
+  padding: 9px 13px;
   font-size: 12px;
   color: var(--muted);
-  cursor: pointer;
 }
 
-.note-ph {
+.note-input {
   flex: 1;
-  text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.note-input::placeholder {
+  color: var(--muted);
 }
 
 .keypad {
@@ -1429,3 +1455,177 @@
   color: var(--ink) !important;
   font-weight: 800;
 }
+
+/* ──────────────────────────────────────────────
+   月份选择弹层
+   ────────────────────────────────────────────── */
+.month-picker {
+  padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+}
+
+.mp-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  margin-bottom: 16px;
+}
+
+.mp-year {
+  min-width: 76px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.mp-nav {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #fff;
+  font-size: 18px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.mp-nav:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.mp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.mp-cell {
+  height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: 0.15s;
+}
+
+.mp-cell.active {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: var(--ink);
+  box-shadow: 0 4px 10px rgba(214, 176, 20, 0.28);
+}
+
+.mp-cell.disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* ──────────────────────────────────────────────
+   分类管理弹层
+   ────────────────────────────────────────────── */
+.cate-sheet {
+  padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+}
+
+.cs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.cs-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.cs-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+  max-height: 44vh;
+  overflow-y: auto;
+}
+
+.cs-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 9px 10px;
+}
+
+.cs-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-del {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: #f4f1e8;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.cs-add {
+  display: flex;
+  gap: 8px;
+}
+
+.cs-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 11px 13px;
+  font-size: 13px;
+  background: #fff;
+  outline: 0;
+  color: var(--ink);
+}
+
+.cs-input::placeholder {
+  color: var(--muted);
+}
+
+.cs-add-btn {
+  border: 0;
+  border-radius: 14px;
+  background: var(--yellow);
+  padding: 0 20px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.cs-add-btn:disabled {
+  opacity: 0.5;
+}
+
+.txn {
+  cursor: pointer;
+}
+

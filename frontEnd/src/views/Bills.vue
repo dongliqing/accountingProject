@@ -37,10 +37,9 @@ function openMonth(label: string) {
     </div>
 
     <div class="bills-ledger-row">
-      <button class="book-chip" @click="ledgerStore.openSwitcher()">
+      <div class="book-chip is-static">
         <i class="book-dot"></i><span>{{ ledgerStore.activeLedgerName }}</span>
-        <svg class="ico sm" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg>
-      </button>
+      </div>
     </div>
 
     <!-- 年度汇总 -->

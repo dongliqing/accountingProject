@@ -1,6 +1,13 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { useLedgerStore } from './ledger'
+import {
+  getBills as getBillsApi,
+  createBill as createBillApi,
+  updateBill as updateBillApi,
+  deleteBill as deleteBillApi,
+  type BillDTO,
+} from '@/api/modules/bill'
 
 export type BillType = 'expense' | 'income'
 export type BillFilter = 'all' | BillType
@@ -8,6 +15,7 @@ export type BillFilter = 'all' | BillType
 export interface BillRecord {
   id: string
   ledgerId: string
+  categoryId: string | null
   title: string
   note: string
   icon: string
@@ -36,12 +44,22 @@ export interface DayGroup {
 
 export interface NewBillInput {
   ledgerId: string
+  categoryId?: string
   title: string
   note: string
   icon: string
   tint: string
   amount: number
   type: BillType
+  date: Date
+}
+
+/** 编辑账单可修改的字段 */
+export interface EditBillInput {
+  categoryId: string | null
+  type: BillType
+  amount: number
+  note: string
   date: Date
 }
 
@@ -53,77 +71,36 @@ function dateOffset(offset: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-function monthLabel(monthsAgo: number): string {
-  const d = new Date()
-  d.setDate(1)
-  d.setMonth(d.getMonth() - monthsAgo)
-  return `${d.getMonth() + 1}月`
-}
-
-function monthNumber(label: string): number {
-  return Number(label.replace('月', '')) || 0
-}
-
-/** 设计稿「账单」页的历史月份数据（当月由账单明细实时汇总） */
-const HISTORY: Record<string, Array<{ monthsAgo: number; income: number; expense: number }>> = {
-  daily: [
-    { monthsAgo: 1, income: 12800, expense: 4314.79 },
-    { monthsAgo: 2, income: 21000, expense: 9260 },
-    { monthsAgo: 3, income: 18600, expense: 6820.3 },
-    { monthsAgo: 4, income: 16200, expense: 4980 },
-    { monthsAgo: 5, income: 11860, expense: 5329.2 },
-  ],
-  travel: [
-    { monthsAgo: 1, income: 6000, expense: 2860 },
-    { monthsAgo: 2, income: 4000, expense: 3180 },
-    { monthsAgo: 4, income: 8000, expense: 5600 },
-    { monthsAgo: 6, income: 2000, expense: 1500 },
-  ],
-  renovation: [
-    { monthsAgo: 2, income: 20000, expense: 12450 },
-    { monthsAgo: 3, income: 15000, expense: 13907.7 },
-    { monthsAgo: 5, income: 5000, expense: 5000 },
-  ],
-}
-
-/** 设计稿「明细」页示例记录 */
-const seedBills: BillRecord[] = [
-  { id: 'd1', ledgerId: 'daily', title: '午餐', note: '公司楼下', icon: '🍱', tint: '#FFF1D6', time: '12:18', date: dateOffset(0), amount: 28, type: 'expense' },
-  { id: 'd2', ledgerId: 'daily', title: '咖啡', note: '冰美式', icon: '☕', tint: '#EDE4D8', time: '09:40', date: dateOffset(0), amount: 22, type: 'expense' },
-  { id: 'd3', ledgerId: 'daily', title: '地铁', note: '通勤', icon: '🚇', tint: '#E8F4FF', time: '08:12', date: dateOffset(0), amount: 6, type: 'expense' },
-  { id: 'd4', ledgerId: 'daily', title: '超市采购', note: '牛奶水果', icon: '🛒', tint: '#EAF6EC', time: '19:52', date: dateOffset(0), amount: 72, type: 'expense' },
-
-  { id: 'd5', ledgerId: 'daily', title: '晚餐', note: '朋友聚餐', icon: '🍲', tint: '#FFECEB', time: '19:30', date: dateOffset(1), amount: 68, type: 'expense' },
-  { id: 'd6', ledgerId: 'daily', title: '打车', note: '回家', icon: '🚕', tint: '#F2ECFF', time: '21:10', date: dateOffset(1), amount: 34, type: 'expense' },
-  { id: 'd7', ledgerId: 'daily', title: '电影票', note: '周末场', icon: '🎬', tint: '#FFF0D9', time: '19:00', date: dateOffset(1), amount: 84, type: 'expense' },
-  { id: 'd8', ledgerId: 'daily', title: '电费', note: '上月账单', icon: '💡', tint: '#FFF6D6', time: '10:00', date: dateOffset(1), amount: 120, type: 'expense' },
-  { id: 'd9', ledgerId: 'daily', title: '网购', note: '收纳盒', icon: '🛍️', tint: '#FFE9EF', time: '20:30', date: dateOffset(1), amount: 50, type: 'expense' },
-
-  { id: 'd10', ledgerId: 'daily', title: '耳机', note: '降噪款', icon: '🎧', tint: '#EFEAFB', time: '15:20', date: dateOffset(3), amount: 899, type: 'expense' },
-  { id: 'd11', ledgerId: 'daily', title: '洗衣液', note: '日常补货', icon: '🧴', tint: '#E9F7EF', time: '11:05', date: dateOffset(3), amount: 40, type: 'expense' },
-  { id: 'd12', ledgerId: 'daily', title: '早餐', note: '面包咖啡', icon: '🥐', tint: '#FFF1D6', time: '08:30', date: dateOffset(3), amount: 12, type: 'expense' },
-  { id: 'd13', ledgerId: 'daily', title: '健身卡', note: '月卡', icon: '🏋️', tint: '#FFE9DE', time: '18:00', date: dateOffset(3), amount: 348, type: 'expense' },
-
-  { id: 'd14', ledgerId: 'daily', title: '兼职设计费', note: '客户 A', icon: '💼', tint: '#E9F7EF', time: '14:00', date: dateOffset(5), amount: 1200, type: 'income' },
-
-  { id: 'd15', ledgerId: 'daily', title: '房租', note: '本月房租', icon: '🏠', tint: '#E9F7EF', time: '10:00', date: dateOffset(6), amount: 1500, type: 'expense' },
-  { id: 'd16', ledgerId: 'daily', title: '水电费', note: '水电燃气', icon: '💡', tint: '#FFF6D6', time: '09:30', date: dateOffset(7), amount: 199.5, type: 'expense' },
-  { id: 'd17', ledgerId: 'daily', title: '工资', note: '本月工资', icon: '💼', tint: '#E9F7EF', time: '09:00', date: dateOffset(12), amount: 8600, type: 'income' },
-]
-
 const sumBy = (list: BillRecord[], type: BillType) =>
   list.filter((item) => item.type === type).reduce((total, item) => total + item.amount, 0)
 
+/** 后端账单 → 前端展示结构 */
+function mapBill(dto: BillDTO): BillRecord {
+  const d = new Date(dto.occurredAt)
+  return {
+    id: dto.id,
+    ledgerId: dto.ledgerId,
+    categoryId: dto.categoryId,
+    title: dto.category?.name ?? (dto.type === 'INCOME' ? '收入' : '支出'),
+    note: dto.note ?? '',
+    icon: dto.category?.icon ?? '💸',
+    tint: dto.category?.color ?? '#F4F1E8',
+    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    amount: Number(dto.amount),
+    type: dto.type === 'INCOME' ? 'income' : 'expense',
+  }
+}
+
 /**
  * 账单数据 — 对应设计稿「01 明细」「02 账单」
- * 骨架阶段全部为本地 mock，添加账单后当月汇总会实时变化
+ * 数据来自 /api/bills，新增账单会写入数据库
  */
 export const useBillStore = defineStore('bill', () => {
   const ledgerStore = useLedgerStore()
-  const bills = ref<BillRecord[]>(seedBills)
-
-  const currentMonth = new Date().getMonth() + 1
-  const currentMonthLabel = `${currentMonth}月`
+  const bills = ref<BillRecord[]>([])
+  const loading = ref(false)
+  const loaded = ref(false)
 
   /** 当前账本（含「全部账本」）下的账单 */
   const scopedBills = computed(() => {
@@ -142,10 +119,30 @@ export const useBillStore = defineStore('bill', () => {
     return `${Number(month)}月${Number(day)}日`
   }
 
-  /** 按日倒序分组，支持全部 / 支出 / 收入筛选 */
-  function groupedByDay(filter: BillFilter): DayGroup[] {
+  /** 指定月份（YYYY-MM）在当前账本范围内的账单 */
+  function billsInMonth(month: string): BillRecord[] {
+    return scopedBills.value.filter((bill) => bill.date.slice(0, 7) === month)
+  }
+
+  /** 指定月份的汇总统计 */
+  function summaryOfMonth(month: string) {
+    const list = billsInMonth(month)
+    const income = sumBy(list, 'income')
+    const expense = sumBy(list, 'expense')
+    return { income, expense, balance: income - expense, count: list.length }
+  }
+
+  /** 当前账本范围内存在账单的月份（YYYY-MM，倒序） */
+  const availableMonths = computed<string[]>(() => {
+    const set = new Set(scopedBills.value.map((bill) => bill.date.slice(0, 7)))
+    return [...set].sort().reverse()
+  })
+
+  /** 按日倒序分组，支持全部 / 支出 / 收入筛选，并可按月份限定 */
+  function groupedByDay(filter: BillFilter, month?: string): DayGroup[] {
     const list = scopedBills.value
       .filter((bill) => filter === 'all' || bill.type === filter)
+      .filter((bill) => !month || bill.date.slice(0, 7) === month)
       .slice()
       .sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`))
 
@@ -170,46 +167,29 @@ export const useBillStore = defineStore('bill', () => {
     return [...groups.values()]
   }
 
-  /** 某账本当月按明细统计 */
-  function currentMonthStat(ledgerId: string): MonthStat | null {
-    const list = bills.value.filter(
-      (bill) => bill.ledgerId === ledgerId && Number(bill.date.slice(5, 7)) === currentMonth,
-    )
-    if (list.length === 0) return null
-    return {
-      label: currentMonthLabel,
-      income: sumBy(list, 'income'),
-      expense: sumBy(list, 'expense'),
-    }
-  }
-
-  /** 某账本的月度数据：当月实时 + 设计稿历史月份 */
-  function monthsFor(ledgerId: string): MonthStat[] {
-    const history = (HISTORY[ledgerId] ?? []).map((item) => ({
-      label: monthLabel(item.monthsAgo),
-      income: item.income,
-      expense: item.expense,
-    }))
-    const current = currentMonthStat(ledgerId)
-    const months = current ? [current, ...history] : history
-    return months.sort((a, b) => monthNumber(b.label) - monthNumber(a.label))
-  }
-
-  /** 当前账本（或全部账本汇总）的月度数据 */
+  /** 从全部账单汇总月度数据（当前账本或全部账本） */
   const billsMonths = computed<MonthStat[]>(() => {
     const ledgerId = ledgerStore.activeLedgerId
-    if (ledgerId !== 'all') return monthsFor(ledgerId)
+    const list = ledgerId === 'all'
+      ? bills.value
+      : bills.value.filter((bill) => bill.ledgerId === ledgerId)
 
-    const merged = new Map<string, MonthStat>()
-    for (const ledger of ledgerStore.ledgers) {
-      for (const item of monthsFor(ledger.id)) {
-        const acc = merged.get(item.label) ?? { label: item.label, income: 0, expense: 0 }
-        acc.income += item.income
-        acc.expense += item.expense
-        merged.set(item.label, acc)
+    const merged = new Map<string, MonthStat & { key: number }>()
+    for (const bill of list) {
+      const [year, month] = bill.date.split('-').map(Number)
+      const key = year * 100 + month
+      let acc = merged.get(String(key))
+      if (!acc) {
+        acc = { label: `${month}月`, income: 0, expense: 0, key }
+        merged.set(String(key), acc)
       }
+      if (bill.type === 'income') acc.income += bill.amount
+      else acc.expense += bill.amount
     }
-    return [...merged.values()].sort((a, b) => monthNumber(b.label) - monthNumber(a.label))
+
+    return [...merged.values()]
+      .sort((a, b) => b.key - a.key)
+      .map(({ label, income, expense }) => ({ label, income, expense }))
   })
 
   /** 年度收入 / 支出 / 结余 */
@@ -219,47 +199,82 @@ export const useBillStore = defineStore('bill', () => {
     return { income, expense, balance: income - expense }
   })
 
-  /** 明细页顶部汇总卡 */
+  /** 明细页顶部汇总卡（当月） */
   const monthSummary = computed(() => {
-    const month = billsMonths.value.find((item) => item.label === currentMonthLabel)
-    const income = month?.income ?? 0
-    const expense = month?.expense ?? 0
-    const count = scopedBills.value.filter(
-      (bill) => Number(bill.date.slice(5, 7)) === currentMonth,
-    ).length
-    return { income, expense, balance: income - expense, count }
+    const now = new Date()
+    return summaryOfMonth(`${now.getFullYear()}-${pad(now.getMonth() + 1)}`)
   })
 
   /** 我的页统计 */
   const totalStats = computed(() => ({
     count: bills.value.length,
-    expense: bills.value.filter((bill) => bill.type === 'expense').reduce((t, b) => t + b.amount, 0),
+    expense: sumBy(bills.value, 'expense'),
   }))
 
-  function addBill(input: NewBillInput) {
-    const d = input.date
-    bills.value.unshift({
-      id: `bill-${Date.now()}`,
+  /** 从后端加载全部账单（用于本地分组与统计） */
+  async function fetchBills() {
+    loading.value = true
+    try {
+      const res = await getBillsApi({ pageSize: 500 })
+      bills.value = res.data.list.map(mapBill)
+      loaded.value = true
+    } finally {
+      loading.value = false
+    }
+  }
+
+  /** 新增账单并写入数据库 */
+  async function addBill(input: NewBillInput) {
+    const res = await createBillApi({
       ledgerId: input.ledgerId,
-      title: input.title,
-      note: input.note || '未备注',
-      icon: input.icon,
-      tint: input.tint,
-      time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
-      date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+      categoryId: input.categoryId,
+      type: input.type === 'income' ? 'INCOME' : 'EXPENSE',
       amount: input.amount,
-      type: input.type,
+      note: input.note || undefined,
+      occurredAt: input.date.toISOString(),
     })
+    const record = mapBill(res.data)
+    bills.value.unshift(record)
+    return record
+  }
+
+  /** 编辑账单并同步更新本地列表 */
+  async function updateBill(id: string, input: EditBillInput) {
+    const res = await updateBillApi(id, {
+      categoryId: input.categoryId,
+      type: input.type === 'income' ? 'INCOME' : 'EXPENSE',
+      amount: input.amount,
+      note: input.note,
+      occurredAt: input.date.toISOString(),
+    })
+    const record = mapBill(res.data)
+    const index = bills.value.findIndex((bill) => bill.id === id)
+    if (index !== -1) bills.value[index] = record
+    return record
+  }
+
+  /** 删除账单（软删除进回收站），并同步移除本地列表 */
+  async function removeBill(id: string) {
+    await deleteBillApi(id)
+    const index = bills.value.findIndex((bill) => bill.id === id)
+    if (index !== -1) bills.value.splice(index, 1)
   }
 
   return {
     bills,
+    loading,
+    loaded,
     scopedBills,
     groupedByDay,
+    summaryOfMonth,
+    availableMonths,
     billsMonths,
     billsTotals,
     monthSummary,
     totalStats,
+    fetchBills,
     addBill,
+    updateBill,
+    removeBill,
   }
 })
