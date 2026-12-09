@@ -125,7 +125,7 @@ export async function updateBill(ctx: Context) {
     }
   }
 
-  const data: Prisma.BillUpdateInput = {};
+  const data: Prisma.BillUncheckedUpdateInput = {};
   if (body.categoryId !== undefined) data.categoryId = body.categoryId;
   if (body.type !== undefined) data.type = body.type;
   if (body.amount !== undefined) data.amount = body.amount;
