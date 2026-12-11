@@ -1,5 +1,6 @@
 import path from 'path';
 import fs from 'fs';
+import { API_PREFIX } from './index';
 
 // 上传目录配置
 export const UPLOAD_DIR = path.resolve(process.cwd(), 'uploads');
@@ -38,5 +39,5 @@ export function getFileType(mimeType: string): string {
 
 // 获取文件访问 URL 路径
 export function getFileUrl(fileName: string, type: string = 'images'): string {
-  return `/api/files/${type}/${fileName}`;
+  return `${API_PREFIX}/api/files/${type}/${fileName}`;
 }

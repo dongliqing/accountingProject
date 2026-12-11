@@ -5,8 +5,11 @@ import uploadRouter from './upload.route';
 import ledgerRouter from './ledger.route';
 import billRouter from './bill.route';
 import logger from '../utils/logger';
+import { API_PREFIX } from '../config';
 
-const router = new Router();
+// 顶层路由统一挂载在 API_PREFIX 下，所有子路由前缀（/api/xxx）都会自动带上该前缀，
+// 最终对外路径形如 /account/api/bills。
+const router = new Router({ prefix: API_PREFIX });
 
 // ── 健康检查 ─────────────────────────────────
 

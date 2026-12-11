@@ -4,7 +4,7 @@ import cors from "@koa/cors";
 import serve from "koa-static"; 
 import mount from "koa-mount";
 
-import { config } from "./config";
+import { config, API_PREFIX } from "./config";
 import { requestIdMiddleware } from "./middleware/requestid";
 import { errorHandler } from "./middleware/error.handler";
 import { loggerMiddleware } from "./middleware/logger";
@@ -65,7 +65,7 @@ app.use(
 );
 
 // 5. 静态资源服务（文件访问）
-app.use(mount('/api/files', serve(UPLOAD_DIR)));
+app.use(mount(`${API_PREFIX}/api/files`, serve(UPLOAD_DIR)));
 
 // 6. 路由
 app.use(router.routes());

@@ -12,7 +12,7 @@ export interface ApiResponse<T = unknown> {
 }
 
 const instance: AxiosInstance = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api',
+  baseURL: import.meta.env.VITE_API_BASE_URL ?? '/account/api',
   timeout: 60_000, // 请求超时
   headers: { 'Content-Type': 'application/json' },
 })

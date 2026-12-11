@@ -45,3 +45,10 @@ export const config = {
 } as const;
 
 export type AppConfig = typeof config;
+
+/**
+ * 全局 API 路径前缀。
+ * 一台服务器部署多个项目时用于区分本项目，所有接口变为 /account/api/...。
+ * 修改此处即可整体调整前缀（app.ts 的静态资源挂载与 config/upload.ts 的文件 URL 会同步跟随）。
+ */
+export const API_PREFIX = '/account';

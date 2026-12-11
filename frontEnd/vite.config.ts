@@ -12,11 +12,10 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': {
+      // 后端接口前缀为 /account/api（见 backend/src/config/index.ts 的 API_PREFIX）
+      '/account': {
         target: 'http://localhost:3000',
         changeOrigin: true,
-        // 如果后端路由不带 /api 前缀，取消下面注释
-        // rewrite: (path) => path.replace(/^\/api/, ''),
       },
     },
   },

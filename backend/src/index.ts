@@ -1,5 +1,5 @@
 import app from './app';
-import { config } from './config';
+import { config, API_PREFIX } from './config';
 import logger from './utils/logger';
 
 // ──────────────────────────────────────────────
@@ -24,16 +24,16 @@ const server = app.listen(config.port, () => {
   console.log(`  📍 Database    : ${config.databaseUrl.replace(/\/\/.*@/, '//***@')}`);
   console.log('');
   console.log('  ── Endpoints ──────────────────────────────');
-  console.log('  GET  /api/health');
-  console.log('  GET  /api/health/deep');
-  console.log('  POST /api/auth/login');
-  console.log('  GET  /api/users');
-  console.log('  GET  /api/users/:id');
-  console.log('  POST /api/users');
-  console.log('  POST /api/upload/image');
-  console.log('  POST /api/upload/images');
-  console.log('  GET  /api/upload/file/:fileId');
-  console.log('  GET  /api/upload/download/:fileId');
+  console.log(`  GET  ${API_PREFIX}/api/health`);
+  console.log(`  GET  ${API_PREFIX}/api/health/deep`);
+  console.log(`  POST ${API_PREFIX}/api/auth/login`);
+  console.log(`  GET  ${API_PREFIX}/api/users`);
+  console.log(`  GET  ${API_PREFIX}/api/users/:id`);
+  console.log(`  POST ${API_PREFIX}/api/users`);
+  console.log(`  POST ${API_PREFIX}/api/upload/image`);
+  console.log(`  POST ${API_PREFIX}/api/upload/images`);
+  console.log(`  GET  ${API_PREFIX}/api/upload/file/:fileId`);
+  console.log(`  GET  ${API_PREFIX}/api/upload/download/:fileId`);
   console.log('  ───────────────────────────────────────────');
   console.log('');
 });
