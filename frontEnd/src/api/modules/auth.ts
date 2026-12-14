@@ -1,3 +1,4 @@
+import CryptoJS from 'crypto-js';
 import instance from '@/api/index';
 import type { ApiResponse } from '@/api/index';
 
@@ -29,7 +30,7 @@ export interface LoginParams {
  */
 export async function login(username: string, password: string) {
   // 前端先对密码做一次 SHA-256 哈希，避免明文传输
-  const hashedPassword = await sha256(password);
+  const hashedPassword = CryptoJS.SHA256(password).toString();
 
   const params: LoginParams = { username, password: hashedPassword };
 
@@ -39,14 +40,4 @@ export async function login(username: string, password: string) {
   );
 
   return res.data;
-}
-
-/**
- * SHA-256 哈希工具 — 使用浏览器原生 SubtleCrypto
- */
-async function sha256(message: string): Promise<string> {
-  const msgBuffer = new TextEncoder().encode(message);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
 }
