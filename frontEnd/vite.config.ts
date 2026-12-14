@@ -19,4 +19,8 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    // 宝塔面板会在 dist 下生成 .user.ini，Vite 默认清空 dist 会导致 ENOTDIR 报错
+    emptyOutDir: false,
+  },
 })
