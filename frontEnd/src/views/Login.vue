@@ -74,7 +74,6 @@ async function handleLogin() {
       />
 
       <van-button
-        block
         round
         color="#FEDA44"
         class="login-btn"
