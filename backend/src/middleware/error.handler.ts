@@ -74,17 +74,61 @@ export async function errorHandler(ctx: Context, next: Next) {
       return;
     }
 
-    // Prisma Known Request Error（如唯一约束冲突）
-    if (err.code === "P2002") {
-      ctx.status = 409;
-      ctx.body = {
-        success: false,
-        code: 40900,
-        message: "资源已存在（唯一约束冲突）",
-        data: null,
-        requestId,
-      };
-      return;
+    // Prisma 常见 Known Request Error
+    switch (err.code) {
+      case "P2002": // 唯一约束冲突
+        ctx.status = 409;
+        ctx.body = {
+          success: false,
+          code: 40900,
+          message: "资源已存在（唯一约束冲突）",
+          data: null,
+          requestId,
+        };
+        return;
+
+      case "P2021": // 表不存在 —— 通常是没跑 migrate
+        ctx.status = 500;
+        ctx.body = {
+          success: false,
+          code: 50001,
+          message:
+            process.env.NODE_ENV === "production"
+              ? "数据库尚未初始化，请联系管理员执行迁移和种子数据"
+              : "数据库表不存在，请先执行 `npx prisma migrate deploy && npm run seed`",
+          data: null,
+          requestId,
+        };
+        return;
+
+      case "P2025": // 记录不存在
+        ctx.status = 404;
+        ctx.body = {
+          success: false,
+          code: 40401,
+          message: "请求的资源不存在",
+          data: null,
+          requestId,
+        };
+        return;
+
+      case "P1001": // 数据库连接失败（无法连接到服务器）
+      case "P1002": // 数据库端口连接被拒绝
+      case "P1008": // 数据库操作超时
+      case "P1012": // 数据库连接认证失败
+      case "P1013": // 数据库目标数据库不存在
+        ctx.status = 500;
+        ctx.body = {
+          success: false,
+          code: 50002,
+          message:
+            process.env.NODE_ENV === "production"
+              ? "数据库连接失败，请联系管理员"
+              : `数据库连接失败 (${err.code})：请检查 DATABASE_URL 和 postgres 是否启动`,
+          data: null,
+          requestId,
+        };
+        return;
     }
 
     // 兜底: 未知错误
