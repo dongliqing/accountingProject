@@ -41,3 +41,37 @@ export async function login(username: string, password: string) {
 
   return res.data;
 }
+
+/** 注册响应数据 */
+export interface RegisterResult {
+  id: string
+  username: string
+  email: string
+}
+
+/**
+ * 注册
+ * 与登录同口径：前端先 SHA-256，后端 bcrypt 入库
+ */
+export async function register(username: string, password: string) {
+  const hashedPassword = CryptoJS.SHA256(password).toString()
+
+  const res = await instance.post<ApiResponse<RegisterResult>>(
+    '/auth/register',
+    { username, password: hashedPassword },
+  )
+
+  return res.data
+}
+
+/**
+ * 重名校验：返回 true 表示用户名可用
+ */
+export async function checkUsernameAvailable(username: string) {
+  const res = await instance.get<ApiResponse<{ available: boolean }>>(
+    '/auth/check-username',
+    { params: { username } },
+  )
+
+  return res.data.data.available
+}

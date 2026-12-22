@@ -12,6 +12,35 @@ export const loginSchema = z.object({
 export type LoginSchemaType = z.infer<typeof loginSchema>;
 
 // ──────────────────────────────────────────────
+// 注册相关 Schema（前端先 SHA-256 再传，同登录口径）
+// ──────────────────────────────────────────────
+
+/** 用户名规则：3~20 位，字母开头，可含字母/数字/下划线 */
+export const usernameSchema = z
+  .string()
+  .min(3, '用户名至少 3 位')
+  .max(20, '用户名最多 20 位')
+  .regex(/^[a-zA-Z][a-zA-Z0-9_]*$/, '用户名需字母开头，仅含字母/数字/下划线');
+
+export const registerSchema = z.object({
+  username: usernameSchema,
+  /** 前端 SHA-256 后的 64 位 hex；后端仅做格式校验，长度由前端保证 ≥6 位明文 */
+  password: z
+    .string()
+    .length(64, '密码格式不正确')
+    .regex(/^[a-f0-9]{64}$/, '密码格式不正确'),
+});
+
+export type RegisterSchemaType = z.infer<typeof registerSchema>;
+
+/** 重名校验：GET /api/auth/check-username?username=xxx */
+export const checkUsernameQuerySchema = z.object({
+  username: usernameSchema,
+});
+
+export type CheckUsernameQuerySchemaType = z.infer<typeof checkUsernameQuerySchema>;
+
+// ──────────────────────────────────────────────
 // 用户相关 Schema
 // ──────────────────────────────────────────────
 

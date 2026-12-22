@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { login } from '@/api/modules/auth'
 import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
+const route = useRoute()
 const userStore = useUserStore()
 
 const form = reactive({
-  username: '',
+  // 注册成功跳回登录页时，通过 query.username 预填账号
+  username: (route.query.username as string) ?? '',
   password: '',
 })
 
@@ -83,8 +85,16 @@ async function handleLogin() {
       >
         登 录
       </van-button>
+
+      <div
+        class="login-foot"
+        style="margin-top: 14px; cursor: pointer"
+        @click="router.replace({ name: 'Register' })"
+      >
+        没有账号？<span style="color: var(--ink)">立即注册</span>
+      </div>
     </div>
 
-    <p class="login-foot">© 2025 多账单记账助手 · 账号由管理员预置</p>
+    <p class="login-foot">© 2025 多账单记账助手</p>
   </div>
 </template>
